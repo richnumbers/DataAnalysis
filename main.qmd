@@ -1,0 +1,160 @@
+---
+title: "Data Analysis"
+subtitle: "Analyzing Game Data"
+author: "Aaron"
+
+format:
+  html:
+    theme: darkly
+    toc: true
+    toc-title: "Sections"
+    title-block-style: default
+    page-layout: full
+editor: visual
+code-fold: true
+---
+
+```{=html}
+<style>
+/* Center the whole title area */
+.quarto-title-block,
+.quarto-title-block .quarto-title,
+.quarto-title-block .subtitle {
+  text-align: center !important;
+}
+
+/* Author/date area is often a definition list (dl/dt/dd) and/or flex */
+.quarto-title-meta {
+  width: 100% !important;
+  display: flex !important;
+  justify-content: center !important;
+}
+
+.quarto-title-meta dl {
+  margin: 0 auto !important;
+  text-align: center !important;
+}
+
+/* Remove the default left-indent on dd in some themes */
+.quarto-title-meta dd {
+  margin-left: 0 !important;
+}
+</style>
+```
+
+```{python}
+import pandas as pd
+from lets_plot import *
+import numpy as np
+import quires as q
+LetsPlot.setup_html()
+
+```
+
+This graph is showing all the death in the game by loction. This however was not very usefull with seeing where the death are happening or what was couse thing
+
+```{python}
+df = q.death_by_locatoin()
+ddf = q.Death_By_All()
+bf = q.Boss_Fight_List()
+
+ggplot(df, aes(x="room", y="total", color="location")) + geom_line()
+
+```
+
+This is taking the 1st graph and breaking it up into smaller ones to make it easer to see what is happening. I used Facet Wrap to help break it down by location to give it a better read on what is happening
+
+```{python}
+ggplot(df, aes(x="room", y="total")) + \
+    geom_line() + \
+    facet_wrap("location")
+
+```
+
+This is getting the loction with the most death in a room that had the most death that happened it it.
+
+```{python}
+most_death = df.sort_values("total", ascending=False).iloc[0]["location"]
+
+most_death_location = df[df["location"] == most_death]
+ggplot(most_death_location, aes(x="room", y="total", color="location")) + geom_line()
+```
+
+This location here as the most deaths overall in the game, and we will get a break down to see what is happening
+
+```{python}
+most_death = df.groupby("location").agg({"total": sum}).reset_index()
+
+most_death = most_death.sort_values("total",ascending=False).iloc[0]["location"]
+
+most_death_location = df[df["location"] == most_death]
+ggplot(most_death_location, aes(x="room", y="total", color="location")) + geom_line()
+```
+
+This location as the the room with the less death, so no futher breakdown is needed to see whats happening here
+
+```{python}
+less_death = df.sort_values("total", ascending=True).iloc[0]["location"]
+less_death_location = df[df ["location"] == less_death]
+ggplot(less_death_location, aes(x="room", y="total", color="location")) + geom_line()
+```
+
+This loction as less death in the game
+
+```{python}
+less_death = df.groupby("location").agg({"total": sum}).reset_index()
+
+less_death = less_death.sort_values("total",ascending=True).iloc[0]["location"]
+
+less_death_location = df[df["location"] == less_death]
+ggplot(less_death_location, aes(x="room", y="total", color="location")) + geom_line()
+```
+
+This graph is showing what killed the players in the room with the most deaths. Upon looking at this graph it is seen that there way too much happening in this room, with to many traps and monsters ether in the room or around the room that is chasing the player. So this room ehre needs a major replance and the room around it.
+
+```{python}
+most_death = df.groupby(["room", "location"]).agg({"total": sum}).reset_index()
+
+
+most_death_room = most_death.sort_values("total",ascending=False).iloc[0]["room"]
+most_death_location = most_death.sort_values("total", ascending=False).iloc[0]["location"]
+most_death_monster = ddf[(ddf["room"] == most_death_room) & (ddf["location"]== most_death_location)]
+
+
+ggplot(most_death_monster, aes(x="cause", y= "Total", fill = "cause")) + geom_bar(stat="identity")
+
+```
+
+This graph is the room with the less death. and while looking at this data, it seems like this room is good and nothing too crazy happening since there only one trap in the room and some of the monster could be coming from the room around.
+
+```{python}
+less_death = df.groupby(["room", "location"]).agg({"total": sum}).reset_index()
+
+
+less_death_room = less_death.sort_values("total",ascending=True).iloc[0]["room"]
+less_death_location = less_death.sort_values("total", ascending=True).iloc[0]["location"]
+less_death_monster = ddf[(ddf["room"] == less_death_room) & (ddf["location"]== less_death_location)]
+
+
+ggplot(less_death_monster, aes(x="cause", y= "Total", fill = "cause")) + geom_bar(stat="identity")
+
+```
+
+The graph here is showing what bosses killed the player and how many time they did this. and by the looks of this graph it looks like all bosses are hard and give a challange to the players thou out the game.
+
+```{python}
+boss_death = bf[(bf["Outcome"] == "Defeat")]
+
+boss_death =  boss_death .groupby("Boss").agg({"Total": sum, "Outcome": "count"}).reset_index()
+
+ggplot(boss_death, aes ( x = "Boss", y= "Outcome")) + geom_bar(stat="identity")
+
+```
+
+This graph here is looking at the Spider Queen boss fight, one of the boss that had the most kills, and looking at this chart, the players were trying a lot of differnce type of spells to kill the boss. and it seems like Ice SPike and Lighting bolt become on of the most ued attack spells, and it seems that Heal was more usefull then Great Heal but not by much, so that Spell may need to be look at to see why it was getting used more then the other.
+
+```{python}
+bf = bf[bf["Boss"] == "Giant Spider Queen"]
+ggplot(bf, aes(x = "Spell_Name", y= "Total", fill = "Spell_Name")) + geom_bar(stat="identity")
+
+```
